@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Bot Detector (Client-Side)</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="wrap">
+    <header>
+      <h1>🤖 Bot Detector (Client-Side)</h1>
+      <p class="sub">
+        This is a behavioral bot-likelihood scorer you can deploy on GitHub Pages.
+        It does <b>not</b> fingerprint users; it watches interaction patterns.
+      </p>
+    </header>
+
+    <section class="card">
+      <h2>Live Signal Readout</h2>
+      <div class="grid">
+        <div class="stat">
+          <div class="label">Verdict</div>
+          <div id="verdict" class="value">—</div>
+        </div>
+        <div class="stat">
+          <div class="label">Score (0–100)</div>
+          <div id="score" class="value">0</div>
+        </div>
+        <div class="stat">
+          <div class="label">Confidence</div>
+          <div id="confidence" class="value">—</div>
+        </div>
+        <div class="stat">
+          <div class="label">Session Age</div>
+          <div id="age" class="value">0s</div>
+        </div>
+      </div>
+
+      <details class="reasons">
+        <summary>Why this score?</summary>
+        <ul id="reasonsList"></ul>
+      </details>
+
+      <div class="btnrow">
+        <button id="refreshBtn" class="btn">Recalculate now</button>
+        <button id="resetBtn" class="btn ghost">Reset session</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Demo Form (Gate Submission)</h2>
+      <p class="sub">Try submitting instantly vs after moving mouse/scrolling/typing naturally.</p>
+
+      <form id="demoForm">
+        <label>
+          Name
+          <input name="name" autocomplete="name" placeholder="Ada Lovelace" required />
+        </label>
+
+        <label>
+          Email
+          <input name="email" type="email" autocomplete="email" placeholder="ada@example.com" required />
+        </label>
+
+        <label>
+          Message
+          <textarea name="message" rows="4" placeholder="Type something…" required></textarea>
+        </label>
+
+        <button class="btn primary" type="submit">Submit</button>
+        <p id="submitMsg" class="msg"></p>
+      </form>
+    </section>
+
+    <footer class="foot">
+      <p>
+        Tip: Use <code>BotDetector.getResult()</code> in your own pages and block high scores.
+      </p>
+    </footer>
+  </main>
+
+  <script src="botdetector.js"></script>
+  <script>
+    const verdictEl = document.getElementById("verdict");
+    const scoreEl = document.getElementById("score");
+    const confEl = document.getElementById("confidence");
+    const ageEl = document.getElementById("age");
+    const reasonsList = document.getElementById("reasonsList");
+    const submitMsg = document.getElementById("submitMsg");
+
+    function render(result) {
+      verdictEl.textContent = result.verdict;
+      scoreEl.textContent = result.score.toString();
+      confEl.textContent = result.confidence;
+      ageEl.textContent = `${Math.round(result.sessionAgeMs / 1000)}s`;
+
+      reasonsList.innerHTML = "";
+      for (const r of result.reasons) {
+        const li = document.createElement("li");
+        li.textContent = r;
+        reasonsList.appendChild(li);
+      }
+
+      verdictEl.className = "value " + (result.verdictClass || "");
+      scoreEl.className = "value " + (result.verdictClass || "");
+    }
+
+    // Update UI every 2s
+    setInterval(() => render(BotDetector.getResult()), 2000);
+    render(BotDetector.getResult());
+
+    document.getElementById("refreshBtn").addEventListener("click", () => {
+      render(BotDetector.getResult(true));
+    });
+
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      BotDetector.reset();
+      submitMsg.textContent = "";
+      render(BotDetector.getResult(true));
+    });
+
+    // Gate form submission
+    document.getElementById("demoForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const res = BotDetector.getResult(true);
+
+      if (res.score >= 70 && res.confidence !== "low") {
+        submitMsg.textContent = `Blocked: looks automated (score ${res.score}). Try interacting like a human and resubmit.`;
+        submitMsg.className = "msg bad";
+        return;
+      }
+
+      submitMsg.textContent = `Accepted (score ${res.score}). In a real site, send your form now.`;
+      submitMsg.className = "msg good";
+      e.target.reset();
+    });
+  </script>
+</body>
+</html>
